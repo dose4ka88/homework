@@ -705,6 +705,10 @@
     .vb .btn { margin-top: 8px; }
     .vol-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--border); max-height: 132px; overflow-y: auto; }
     .vol-chips .chip { height: 32px; font-size: 0.78rem; }
+    .vol-input { display: flex; gap: 8px; padding: 10px 12px 6px; border-top: 1px solid var(--border); }
+    .vol-input input { flex: 1; min-width: 0; height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 1rem; outline: none; }
+    .vol-input input:focus { border-color: var(--text-3); }
+    .vol-input .btn { height: 42px; padding: 0 14px; }
     .vol-note { padding: 0 12px 10px; font-size: 0.72rem; font-weight: 600; color: var(--text-3); }
 
     @media (prefers-reduced-motion: reduce) {
@@ -2856,11 +2860,60 @@
       if (VOL.open) {
         lsSet('vol_seen', '1');
         VOL.bubble = null;
-        if (!VOL.msgs.length) VOL.msgs.push({ html: L('Здравей! Аз съм Воли 🦉 Помагам да намериш домашното, програмата и новините. Избери въпрос:', 'Привет! Я Воли 🦉 Помогаю найти домашку, расписание и новости. Выберите вопрос:') });
+        if (!VOL.msgs.length) VOL.msgs.push({ html: L('Здравей! Аз съм Воли 🦉 Помагам да намериш домашното, програмата и новините. Избери въпрос или го напиши:', 'Привет! Я Воли 🦉 Помогаю найти домашку, расписание и новости. Выберите вопрос или напишите свой:') });
       }
       volRender();
     }
     function volGo(v) { VOL.open = false; navigate(v); }
+
+    // ---------- Свободен въпрос: ключови думи → данни на хъба и раздели от сайта на училището ----------
+    const VOL_HUB = {
+      hw: /домашн|домашк|зададен|задано|задачи|homework/,
+      sched: /програм|урок|утре|завтра|расписан|разписан/,
+      news: /новин|новост|съобщени|обявлен|объявлен|какво ново|что нового/,
+      comp: /състезан|олимпиад|состязан|турнир|кенгуру/,
+      vac: /ваканц|почивни|каникул/,
+      bday: /рожд|имен ден/,
+      mat: /игр|видео|материал/
+    };
+    const U = 'https://oupvolov.com/';
+    const VOL_SCHOOL = [
+      [/контакт|телефон|адрес|имейл|e-?mail|свърз|директор|секретар|канцелар|связ|почта/, 'Контакти', 'Контакты', U + 'kontakti/'],
+      [/меню|храна|обяд|закуска|столов|питани|еда/, 'Седмично меню', 'Меню на неделю', U + '%d1%81%d0%b5%d0%b4%d0%bc%d0%b8%d1%87%d0%bd%d0%be-%d0%bc%d0%b5%d0%bd%d1%8e/'],
+      [/заявлен|декларац|отсъстви|отсутств|бланк|справк/, 'Заявления и декларации', 'Заявления и декларации', U + 'uchilishte/zayavleniya-i-deklaracii/'],
+      [/разписан|звънец|звънц|звонок|звонки|график|правилник|документ/, 'Училищни документи', 'Школьные документы', U + 'uchilishte/uchilishtni-dokumenti/razpisanie/'],
+      [/прием|приём|записван|свободни места/, 'Прием в 1 клас', 'Приём в 1 класс', U + 'priem-i-nvo/priem-v-1-klas/'],
+      [/нво|външно оценяван|матури/, 'НВО – 4 клас', 'НВО – 4 класс', U + 'priem-i-nvo/nvo-4-klas/'],
+      [/новин|съобщени|събити|мероприят|среща|новост|объявлен/, 'Новини и съобщения', 'Новости и сообщения', U + 'novini/'],
+      [/конкурс|състезан|олимпиад/, 'Конкурси', 'Конкурсы', U + '%d0%ba%d0%be%d0%bd%d0%ba%d1%83%d1%80%d1%81%d0%b8/'],
+      [/платформ|дневник|тамкато|онлайн обучен/, 'Платформи', 'Платформы', U + '%d0%bf%d0%bb%d0%b0%d1%82%d1%84%d0%be%d1%80%d0%bc%d0%b8/'],
+      [/снимк|галер|фото/, 'Галерия', 'Галерея', U + '%d0%b3%d0%b0%d0%bb%d0%b5%d1%80%d0%b8%d1%8f/']
+    ];
+
+    function volSubmit() {
+      const inp = document.getElementById('volIn');
+      const q = inp ? inp.value.trim().slice(0, 200) : '';
+      if (!q) return;
+      const s = q.toLowerCase();
+      VOL.msgs.push({ me: 1, html: escapeHtml(q) });
+      if (/^(здравей|здрасти|добър|привет|здравствуй|hello|hi)/.test(s) && s.length < 25) {
+        VOL.msgs.push({ html: L('Здравей! С какво да помогна? 🦉', 'Привет! Чем помочь? 🦉') });
+      } else if (/благодар|спасибо/.test(s)) {
+        VOL.msgs.push({ html: L('Винаги с удоволствие! 🦉', 'Всегда пожалуйста! 🦉') });
+      } else {
+        const hub = Object.keys(VOL_HUB).filter(k => VOL_HUB[k].test(s)).slice(0, 2);
+        const sch = VOL_SCHOOL.filter(x => x[0].test(s)).slice(0, 3);
+        hub.forEach(k => VOL.msgs.push(volAnswer(k)));
+        if (sch.length) VOL.msgs.push({ html: L('Още можете да потърсите в сайта на училището:', 'Ещё можно посмотреть на сайте школы:'), links: sch.map(x => ({ t: L(x[1], x[2]), u: x[3] })) });
+        if (!hub.length && !sch.length) VOL.msgs.push({
+          html: L('Още не знам отговора 🙈 Опитайте с по-кратък въпрос или потърсете в сайта на училището.', 'Пока не знаю ответа 🙈 Попробуйте короче или поищите на сайте школы.'),
+          links: [{ t: L('Търси в oupvolov.com', 'Искать на oupvolov.com'), u: U + '?s=' + encodeURIComponent(q) }, { t: L('Контакти на училището', 'Контакты школы'), u: U + 'kontakti/' }]
+        });
+      }
+      volRender();
+      const i = document.getElementById('volIn');
+      if (i) i.focus();
+    }
 
     function volHide() { clearTimeout(VOL.t1); clearTimeout(VOL.t2); VOL.bubble = null; volRender(); }
     function volMute() { VOL.muted = true; volHide(); }
@@ -2895,9 +2948,10 @@
         <div class="vol-panel" role="dialog" aria-label="Воли">
           <div class="vol-head">${volSvg(1)}<div><b>Воли</b><small>${L('Помощник на класа', 'Помощник класса')}</small></div>
             <button class="icon-btn" onclick="volToggle()" aria-label="${L('Затвори', 'Закрыть')}">✕</button></div>
-          <div class="vol-body" id="volBody">${VOL.msgs.map(m => `<div class="vb ${m.me ? 'me' : ''}">${m.html}${m.go ? `<br><button class="btn sm secondary" onclick="volGo('${m.go}')">${L('Отвори', 'Открыть')}: ${T().nav[m.go]}</button>` : ''}</div>`).join('')}</div>
+          <div class="vol-body" id="volBody">${VOL.msgs.map(m => `<div class="vb ${m.me ? 'me' : ''}">${m.html}${m.links ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' + m.links.map(l => `<a class="btn sm secondary" href="${l.u}" target="_blank" rel="noopener">${escapeHtml(l.t)} ↗</a>`).join('') + '</div>' : ''}${m.go ? `<br><button class="btn sm secondary" onclick="volGo('${m.go}')">${L('Отвори', 'Открыть')}: ${T().nav[m.go]}</button>` : ''}</div>`).join('')}</div>
           <div class="vol-chips">${Object.keys(VOL_Q).map(k => `<button class="chip" onclick="volAsk('${k}')">${L(VOL_Q[k][0], VOL_Q[k][1])}</button>`).join('')}</div>
-          <div class="vol-note">${L('Скоро ще мога да отговарям и на въпроси, написани със свои думи.', 'Скоро смогу отвечать и на вопросы, написанные своими словами.')}</div>
+          <div class="vol-input"><input id="volIn" type="text" maxlength="200" placeholder="${L('Напиши въпрос…', 'Напишите вопрос…')}" aria-label="${L('Въпрос', 'Вопрос')}" onkeydown="if(event.key==='Enter')volSubmit()"><button class="btn" onclick="volSubmit()" aria-label="OK">➤</button></div>
+          <div class="vol-note">${L('Воли отговаря по данните на хъба и сочи към сайта на училището. Важното проверявайте на oupvolov.com.', 'Воли отвечает по данным хаба и подсказывает, где искать на сайте школы. Важное проверяйте на oupvolov.com.')}</div>
         </div>`;
       const b = document.getElementById('volBody');
       if (b) b.scrollTop = b.scrollHeight;
