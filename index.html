@@ -709,6 +709,13 @@
     .vol-input input { flex: 1; min-width: 0; height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 1rem; outline: none; }
     .vol-input input:focus { border-color: var(--text-3); }
     .vol-input .btn { height: 42px; padding: 0 14px; }
+    .mat.big { flex-direction: column; align-items: stretch; align-self: start; gap: 10px; }
+    .mat-thumb { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: var(--soft); }
+    .mat-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; background: #FFFFFF; }
+    .mat-thumb-fb { font-size: 2.4rem; }
+    .mat-thumb.nothumb img { display: none; }
+    .mat-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 4px; font-size: 0.8125rem; font-weight: 600; color: var(--text-2); }
+    .mat-hint { display: block; margin-top: 6px; font-size: 0.75rem; font-weight: 800; color: var(--ink); }
     .vol-note { padding: 0 12px 10px; font-size: 0.72rem; font-weight: 600; color: var(--text-3); }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1425,6 +1432,12 @@
       return stems;
     }
 
+    // Превью на файл от Google Диск (работи, ако файлът е споделен „всеки с линка“)
+    function driveThumb(url) {
+      const m = String(url || '').match(/drive\.google\.com\/file\/d\/([\w-]+)/);
+      return m ? 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w600' : '';
+    }
+
     function fileTypeOf(url) {
       if (url.includes('spreadsheets')) return { icon: '📊', name: 'Google Таблица' };
       if (url.includes('presentation')) return { icon: '📽️', name: 'Google Презентация' };
@@ -1440,7 +1453,7 @@
       (appData.worksheets || []).forEach(w => {
         const url = cleanUrl(w.url);
         const ft = fileTypeOf(url);
-        list.push({ kind: 'sheet', title: w.title || '', desc: w.description || '', url, emoji: ft.icon, source: ft.name,
+        list.push({ kind: 'sheet', title: w.title || '', desc: w.description || '', url, thumb: driveThumb(url), emoji: ft.icon, source: ft.name,
           subj: subjectOf(`${w.subject || ''} ${w.title || ''} ${w.description || ''}`), key: 'w:' + url + '|' + (w.title || '') });
       });
       (appData.resources || []).forEach(r => {
@@ -1453,7 +1466,7 @@
       });
       (appData.games || []).forEach(g => {
         const url = cleanUrl(g.url);
-        list.push({ kind: 'game', title: g.title || '', desc: g.description || '', url, emoji: '🎮', source: hostOf(url),
+        list.push({ kind: 'game', title: g.title || '', desc: g.description || '', url, thumb: driveThumb(url), emoji: '🎮', source: hostOf(url),
           subj: subjectOf(`${g.subject || ''} ${g.title || ''}`), key: 'g:' + url + '|' + (g.title || '') });
       });
 
@@ -2336,6 +2349,16 @@
 
     // ---------- Материалы ----------
     function matCard(m) {
+      if (m.thumb) return `
+        <a class="mat big subj" ${subjAttr(m.subj)} href="${m.url}" target="_blank" rel="noopener">
+          <span class="mat-thumb"><img src="${m.thumb}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('nothumb')"><span class="mat-thumb-fb">${m.emoji}</span></span>
+          <span class="mat-body">
+            <span class="mat-title">${escapeHtml(matTitle(m))} ${newChip('materials', m)}</span>
+            ${m.desc ? `<span class="mat-desc">${escapeHtml(m.desc)}</span>` : ''}
+            <span class="mat-meta"><span class="dot"></span><span>${escapeHtml(subjName(m.subj, true))} · ${T().kind[m.kind]}</span></span>
+            ${m.kind === 'sheet' ? `<span class="mat-hint">🖨️ ${L('Отвори, разпечатай и реши с молив', 'Откройте, распечатайте и решите карандашом')}</span>` : ''}
+          </span>
+        </a>`;
       return `
         <a class="mat subj" ${subjAttr(m.subj)} href="${m.url}" target="_blank" rel="noopener">
           <span class="mat-icon">${m.yt ? `<img src="https://img.youtube.com/vi/${m.yt}/mqdefault.jpg" alt="" loading="lazy"><span class="play">${icon('play', 'sm')}</span>` : m.emoji}</span>
@@ -2377,6 +2400,7 @@
       const subjKeys = Object.keys(SUBJECTS).filter(k => subjCounts[k]);
 
       return head + `
+        <div class="notice" style="margin-bottom:14px;background:var(--surface-2);color:var(--text-2)">💡 ${L('„Листи“ са за разпечатване и решаване на хартия, „Видео“ и „Игри“ помагат да се разбере темата. Натиснете картата, за да я отворите.', '«Листы» — для печати и решения на бумаге, «Видео» и «Игры» помогают понять тему. Нажмите на карточку, чтобы открыть.')}</div>
         <div class="toolbar">
           <label class="search">${icon('search')}<input type="search" placeholder="${t.search}" value="${escapeHtml(MAT.q)}" oninput="setMatQuery(this.value)" aria-label="${t.search}"></label>
           <div class="seg">
