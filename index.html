@@ -1287,7 +1287,7 @@
 
     let HW_FILTER = 'active';
     let SCHED_SEL = null;
-    const MAT = { q: '', type: 'all', subj: 'all' };
+    const MAT = { q: '', type: 'all', subj: 'all', sort: 'new' };
     let KID_SUBJ = 'all';
 
     // ---------- Домашка: разбор текста и устойчивые ID ----------
@@ -1450,23 +1450,23 @@
 
     function buildMaterials() {
       const list = [];
-      (appData.worksheets || []).forEach(w => {
+      (appData.worksheets || []).forEach((w, wi, wa) => {
         const url = cleanUrl(w.url);
         const ft = fileTypeOf(url);
-        list.push({ kind: 'sheet', title: w.title || '', desc: w.description || '', url, thumb: driveThumb(url), emoji: ft.icon, source: ft.name,
+        list.push({ pos: wi / wa.length, kind: 'sheet', title: w.title || '', desc: w.description || '', url, thumb: driveThumb(url), emoji: ft.icon, source: ft.name,
           subj: subjectOf(`${w.subject || ''} ${w.title || ''} ${w.description || ''}`), key: 'w:' + url + '|' + (w.title || '') });
       });
-      (appData.resources || []).forEach(r => {
+      (appData.resources || []).forEach((r, ri, ra) => {
         const url = cleanUrl(r.url);
         const yt = youtubeId(url);
         const isVideo = !!yt || /видео|youtube/i.test(r.category || '');
-        list.push({ kind: isVideo ? 'video' : 'link', title: r.title || '', desc: r.description || '', url, yt,
+        list.push({ pos: ri / ra.length, kind: isVideo ? 'video' : 'link', title: r.title || '', desc: r.description || '', url, yt,
           emoji: isVideo ? '▶️' : '🔗', source: isVideo ? 'YouTube' : hostOf(url),
           subj: subjectOf(`${r.title || ''} ${r.category || ''} ${r.description || ''}`), key: 'r:' + url + '|' + (r.title || '') });
       });
-      (appData.games || []).forEach(g => {
+      (appData.games || []).forEach((g, gi, ga) => {
         const url = cleanUrl(g.url);
-        list.push({ kind: 'game', title: g.title || '', desc: g.description || '', url, thumb: driveThumb(url), emoji: '🎮', source: hostOf(url),
+        list.push({ pos: gi / ga.length, kind: 'game', title: g.title || '', desc: g.description || '', url, thumb: driveThumb(url), emoji: '🎮', source: hostOf(url),
           subj: subjectOf(`${g.subject || ''} ${g.title || ''}`), key: 'g:' + url + '|' + (g.title || '') });
       });
 
@@ -2375,7 +2375,8 @@
       return MATERIALS.filter(m =>
         (MAT.type === 'all' || m.kind === MAT.type) &&
         (MAT.subj === 'all' || m.subj === MAT.subj) &&
-        (!q || `${matTitle(m)} ${m.desc} ${subjName(m.subj)} ${m.source}`.toLowerCase().includes(q)));
+        (!q || `${matTitle(m)} ${m.desc} ${subjName(m.subj)} ${m.source}`.toLowerCase().includes(q)))
+        .sort((a, b) => MAT.sort === 'old' ? a.pos - b.pos : b.pos - a.pos);
     }
 
     function renderMatList() {
@@ -2405,6 +2406,10 @@
           <label class="search">${icon('search')}<input type="search" placeholder="${t.search}" value="${escapeHtml(MAT.q)}" oninput="setMatQuery(this.value)" aria-label="${t.search}"></label>
           <div class="seg">
             ${types.map(([k, l]) => `<button class="${MAT.type === k ? 'on' : ''}" onclick="MAT.type='${k}'; renderView('materials')">${l} <span class="n">${k === 'all' ? MATERIALS.length : MATERIALS.filter(m => m.kind === k).length}</span></button>`).join('')}
+          </div>
+          <div class="seg">
+            <button class="${MAT.sort === 'new' ? 'on' : ''}" onclick="MAT.sort='new'; renderView('materials')">↓ ${L('Най-нови', 'Сначала новые')}</button>
+            <button class="${MAT.sort === 'old' ? 'on' : ''}" onclick="MAT.sort='old'; renderView('materials')">↑ ${L('Най-стари', 'Сначала старые')}</button>
           </div>
           ${subjKeys.length > 1 ? `
             <div class="chips">
