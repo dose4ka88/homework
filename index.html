@@ -2337,6 +2337,10 @@
         (last && last < today ? archived : active).push({ a, idx });
       });
 
+      // Най-новите (последните редове в таблицата) са най-отгоре
+      active.reverse();
+      archived.reverse();
+
       return head + `<div class="narrow">
         <div class="news-list">${active.length ? active.map(x => announcementCard(x.a, x.idx, false)).join('') : `<div class="empty">${t.emptyAnnounce}</div>`}</div>
         ${archived.length ? `
